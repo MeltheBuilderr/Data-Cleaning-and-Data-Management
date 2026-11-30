@@ -1,10 +1,7 @@
-
-
 library(shiny)
 
-# Load the cleaned IMPC dataset
-# Supports the GitHub folder structure and local RStudio copies.
-
+# Load the cleaned IMPC data from either the GitHub repository root
+# (when app.R is inside shiny_dashboard/) or a local project folder.
 data_file <- if (file.exists("../files_clean_FINAL.csv")) {
   "../files_clean_FINAL.csv"
 } else if (file.exists("files_clean_FINAL.csv")) {
@@ -12,7 +9,7 @@ data_file <- if (file.exists("../files_clean_FINAL.csv")) {
 } else if (file.exists("files_clean_FINAL (2).csv")) {
   "files_clean_FINAL (2).csv"
 } else {
-  stop("Cannot find files_clean_FINAL.csv. Check the dataset location.")
+  stop("Cleaned IMPC CSV not found. Check the application folder.")
 }
 
 impc_data <- read.csv(
@@ -20,7 +17,6 @@ impc_data <- read.csv(
   na.strings = c("", "NA"),
   stringsAsFactors = FALSE
 )
-
 
 required <- c(
   "gene_accession_id", "gene_symbol",
@@ -203,6 +199,27 @@ server <- function(input, output, session) {
     ]
     
   })
+  
+  
+    
+    # Summary for the selected genotype
+    
+    output$genotype_summary <- renderText({
+      
+      x <- selected_genotype_data()
+      
+      paste(
+        "Analysis records:", nrow(x),
+        "| Distinct phenotype parameters:",
+        length(unique(na.omit(x$parameter_id))),
+        "| Significant results (p < 0.05):",
+        sum(x$pvalue < 0.05, na.rm = TRUE)
+      )
+      
+    })
+    
+    # Clustering code continues below
+    
   
   
   # Clustering: compare six selected knockout genotypes
@@ -490,20 +507,40 @@ server <- function(input, output, session) {
     
     plot_height <- max(500, 22 * nrow(x))
     
-    div(
-      style = "max-height:650px; overflow-y:auto;",
-      plotOutput(
-        "genotype_plot",
-        height = paste0(plot_height, "px")
+    tagList(
+      
+      # Scrollable graph
+      div(
+        style = "max-height:650px; overflow-y:auto;",
+        
+        plotOutput(
+          "genotype_plot",
+          height = paste0(plot_height, "px")
+        )
       ),
-      tags$div(
-        style = "display:flex; gap:24px; padding:10px 0 12px 18px; font-size:14px;",
-        tags$span(tags$span(style = "color:firebrick;", "● "), "Significant"),
-        tags$span(tags$span(style = "color:steelblue;", "● "), "Not significant")
+      
+      # Legend below the graph
+      div(
+        style = paste0(
+          "display:flex; flex-wrap:wrap;",
+          "gap:24px; padding:12px 0 18px 18px;",
+          "font-size:14px;"
+        ),
+        
+        tags$span(
+          tags$span(style = "color:firebrick;", "● "),
+          "Significant"
+        ),
+        
+        tags$span(
+          tags$span(style = "color:steelblue;", "● "),
+          "Not significant"
+        )
       )
     )
-    
   })
+  
+      
   
   output$genotype_plot <- renderPlot({
     
