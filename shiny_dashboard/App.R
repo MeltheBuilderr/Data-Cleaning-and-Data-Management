@@ -1,15 +1,17 @@
 
 library(shiny)
 
-# Load the cleaned IMPC data
+# Load the cleaned IMPC dataset
+# Supports the GitHub folder structure and local RStudio copies.
 
-# The GitHub copy has a slightly different filename from my HPC copy.
-data_file <- if (file.exists("files_clean_FINAL.csv")) {
+data_file <- if (file.exists("../files_clean_FINAL.csv")) {
+  "../files_clean_FINAL.csv"
+} else if (file.exists("files_clean_FINAL.csv")) {
   "files_clean_FINAL.csv"
 } else if (file.exists("files_clean_FINAL (2).csv")) {
   "files_clean_FINAL (2).csv"
 } else {
-  stop("Cleaned IMPC CSV not found. Place files_clean_FINAL.csv alongside app.R")
+  stop("Cannot find files_clean_FINAL.csv. Check the dataset location.")
 }
 
 impc_data <- read.csv(
@@ -17,6 +19,7 @@ impc_data <- read.csv(
   na.strings = c("", "NA"),
   stringsAsFactors = FALSE
 )
+
 
 required <- c(
   "gene_accession_id", "gene_symbol",
