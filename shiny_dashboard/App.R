@@ -501,105 +501,75 @@ server <- function(input, output, session) {
   }, rownames = FALSE)
   
   
-  output$genotype_plot_ui <- renderUI({
-    
-    x <- selected_genotype_data()
-    
-    plot_height <- max(500, 22 * nrow(x))
-    
-    tagList(
-      
-      # Scrollable graph
-      div(
-        style = "max-height:650px; overflow-y:auto;",
-        
-        plotOutput(
-          "genotype_plot",
-          height = paste0(plot_height, "px")
-        )
-      ),
-      
-      # Legend below the graph
-      div(
-        style = paste0(
-          "display:flex; flex-wrap:wrap;",
-          "gap:24px; padding:12px 0 18px 18px;",
-          "font-size:14px;"
-        ),
-        
-        tags$span(
-          tags$span(style = "color:firebrick;", "● "),
-          "Significant"
-        ),
-        
-        tags$span(
-          tags$span(style = "color:steelblue;", "● "),
-          "Not significant"
-        )
-      )
-    )
-  })
-  
-      
-  
-  output$genotype_plot <- renderPlot({
-    
-    x <- selected_genotype_data()
-    
-    x <- x[!is.na(x$score), ]
-    
-    validate(
-      need(nrow(x) > 0,
-           "No numerical p-values available.")
-    )
-    
-    x <- x[order(x$score), ]
-    
-    significant <- x$pvalue <
-      as.numeric(input$threshold)
-    
-    point_colours <- ifelse(
-      significant, "firebrick", "steelblue"
-    )
-    
-    labels <- paste(
-      x$parameter_name,
-      x$mouse_life_stage,
-      x$analysis_id,
-      sep = " | "
-    )
-    
-    par(mar = c(5, 18, 4, 2))
-    
-    plot(
-      x$score,
-      seq_len(nrow(x)),
-      pch = 19,
-      col = point_colours,
-      yaxt = "n",
-      ylab = "",
-      xlab = "-log10(p-value), capped at 50",
-      ylim = c(0.5, nrow(x) + 0.5),
-      xlim = c(0, max(5, x$score, na.rm = TRUE))
-    )
-    
-    axis(
-      2,
-      at = seq_len(nrow(x)),
-      labels = labels,
-      las = 2,
-      cex.axis = 0.6
-    )
-    
-    abline(
-      v = -log10(as.numeric(input$threshold)),
-      lty = 2,
-      col = "darkred"
-    )
-    
-    
+ 
+output$genotype_plot_ui <- renderUI({
 
-  })
+  x <- selected_genotype_data()
+
+  plot_height <- max(500, 25 * nrow(x))
+
+  div(
+    style = "max-height:650px; overflow-y:auto;",
+
+    plotOutput(
+      "genotype_plot",
+      height = paste0(plot_height, "px")
+    )
+  )
+})
+
+  
+      
+  
+  
+output$genotype_plot <- renderPlot({
+
+  x <- selected_genotype_data()
+
+  x <- x[!is.na(x$score), ]
+
+  validate(
+    need(nrow(x) > 0,
+         "No numerical p-values available.")
+  )
+
+  x <- x[order(x$score), ]
+
+  labels <- paste(
+    x$parameter_name,
+    x$mouse_life_stage,
+    x$analysis_id,
+    sep = " | "
+  )
+
+  threshold_line <- -log10(
+    as.numeric(input$threshold)
+  )
+
+  par(mar = c(5, 24, 3, 2))
+
+  barplot(
+    x$score,
+    horiz = TRUE,
+    names.arg = labels,
+    las = 1,
+    cex.names = 0.65,
+    col = "grey75",
+    border = NA,
+    space = 0.35,
+    xlab = "-log10(p-value), capped at 50",
+    xlim = c(0, max(5, x$score, na.rm = TRUE))
+  )
+
+  abline(
+    v = threshold_line,
+    col = "red",
+    lty = 2,
+    lwd = 2
+  )
+
+})
+
 
   output$genotype_table <- renderTable({
     
@@ -651,55 +621,51 @@ server <- function(input, output, session) {
     
   })
   
-  output$phenotype_plot <- renderPlot({
-    
-    x <- selected_phenotype_data()
-    x <- x[!is.na(x$score), ]
-    
-    validate(
-      need(nrow(x) > 0,
-           "No numerical p-values available.")
-    )
-    
-    x <- x[order(x$score), ]
-    
-    labels <- paste(
-      x$gene_symbol,
-      x$strain_name,
-      x$analysis_id,
-      sep = " | "
-    )
-    
-    par(mar = c(5, 15, 4, 2))
-    
-    plot(
-      x$score,
-      seq_len(nrow(x)),
-      pch = 19,
-      col = ifelse(x$pvalue < 0.05,
-                   "firebrick", "steelblue"),
-      yaxt = "n",
-      ylab = "",
-      xlab = "-log10(p-value), capped at 50",
-      ylim = c(0.5, nrow(x) + 0.5),
-      xlim = c(0, max(5, x$score, na.rm = TRUE))
-    )
-    
-    axis(
-      2,
-      at = seq_len(nrow(x)),
-      labels = labels,
-      las = 2,
-      cex.axis = 0.65
-    )
-    
-    abline(
-      v = -log10(0.05),
-      col = "darkred",
-      lty = 2
-    )
-    
-  })
+
+output$phenotype_plot <- renderPlot({
+
+  x <- selected_phenotype_data()
+
+  x <- x[!is.na(x$score), ]
+
+  validate(
+    need(nrow(x) > 0,
+         "No numerical p-values available.")
+  )
+
+  x <- x[order(x$score), ]
+
+  labels <- paste(
+    x$gene_symbol,
+    x$strain_name,
+    x$analysis_id,
+    sep = " | "
+  )
+
+  par(mar = c(5, 20, 3, 2))
+
+  barplot(
+    x$score,
+    horiz = TRUE,
+    names.arg = labels,
+    las = 1,
+    cex.names = 0.65,
+    col = "grey75",
+    border = NA,
+    space = 0.35,
+    xlab = "-log10(p-value), capped at 50",
+    xlim = c(0, max(5, x$score, na.rm = TRUE))
+  )
+
+  abline(
+    v = -log10(0.05),
+    col = "red",
+    lty = 2,
+    lwd = 2
+  )
+
+})
+
   
   
   output$phenotype_table <- renderTable({
