@@ -1,6 +1,6 @@
 # IMPC Mouse Phenotype Explorer (Group 9)
 
-I developed this R Shiny dashboard to explore the cleaned International Mouse Phenotyping Consortium (IMPC) knockout mouse data. It provides three interactive views: phenotype results for a selected genotype, genotype results for a selected phenotype, and an exploratory comparison of phenotype significance patterns using hierarchical clustering.
+I developed this R Shiny dashboard to explore the cleaned International Mouse Phenotyping Consortium (IMPC) knockout mouse dataset. The application provides three interactive views: phenotype results for a selected genotype, genotype results for a selected phenotype, and an exploratory comparison of phenotype significance patterns using hierarchical clustering.
 
 ## Project files and folder structure
 
@@ -16,73 +16,204 @@ Data-Cleaning-and-Data-Management/
     ├── 01_create_tables.sql
     ├── 02_create_indexes.sql
     ├── 03_import_data.sql
-    ├── 04_validate_data.sql
-    └── collaborator_queries.sql  # add after testing the queries
+    └── 04_validate_data.sql
 ```
 
-The cleaned IMPC file has **27,971 analysis records and 21 columns**. The original SQL scripts in `sql-YI` are the database team member's work; `collaborator_queries.sql` is the separate query file prepared for examining the collaborator-requested genes.
+The cleaned IMPC dataset contains **27,971 analysis records and 21 columns**.
+
+The original SQL scripts in `sql-YI` were developed by the database team member. Separate collaborator-query scripts are being prepared and tested as part of the database-querying work.
 
 ## How to run the Shiny dashboard
 
-1. Download or clone the full repository so that `files_clean_FINAL.csv` and `shiny_dashboard` keep the folder structure shown above.
-2. Open RStudio and install Shiny if needed: `install.packages("shiny")`.
-3. Set the working directory to `shiny_dashboard`, open `app.R`, and click **Run App**. Alternatively, from that folder, run `shiny::runApp(".")`.
-4. The app reads `../files_clean_FINAL.csv` when the CSV is in the repository root. The app can also accept a copy named `files_clean_FINAL.csv` or `files_clean_FINAL (2).csv` placed in the dashboard's working folder.
+1. Download or clone the complete GitHub repository, keeping `files_clean_FINAL.csv` in the repository root and `app.R` inside `shiny_dashboard`.
+2. Open RStudio and install the Shiny package if necessary using `install.packages("shiny")`.
+3. Set the working directory to `shiny_dashboard` and run `shiny::runApp(".")`. Alternatively, set the working directory to the repository root and run `shiny::runApp("shiny_dashboard")`.
+4. The application automatically reads `../files_clean_FINAL.csv` when the dataset is stored in the repository root. It can also use `files_clean_FINAL.csv` or `files_clean_FINAL (2).csv` if either file is placed directly in the application's working directory.
 
-**Important:** The `app.R` uploaded to this folder must include the parent-folder CSV path (`../files_clean_FINAL.csv`) in its data-file selection code. If using the older local version of `app.R`, update that path before uploading and test it from this folder. The three Shiny views themselves do not require a MySQL connection.
+The three Shiny visualisations use the cleaned CSV dataset and **do not require a MySQL connection**.
 
 ## The three visualisations
 
 ### 1. Genotype Explorer
 
-Select a knockout genotype, identified by its gene accession ID, allele and mouse strain, to view the associated phenotype analysis records. The plot displays `-log10(pvalue)` and lets users switch between significance thresholds of **p < 0.05** and **p < 0.0001**. Colours and a reference line show which records fall below the chosen threshold. A table displays phenotype names, mouse life stages, analysis IDs and original p-values.
+The Genotype Explorer allows users to select a knockout genotype identified by its gene accession ID, allele and mouse strain.
+
+Phenotype analysis records are displayed as **horizontal grey bar charts**, with each bar representing the transformed statistical significance score `-log10(pvalue)`.
+
+A **red dashed vertical line** marks the selected significance threshold. Users can switch between:
+
+- **p < 0.05**
+- **p < 0.0001**
+
+Bars extending beyond the threshold line indicate results meeting the selected significance criterion.
+
+A summary displays the number of analysis records, distinct phenotype parameters and results with p < 0.05. The underlying results table provides phenotype names, mouse life stages, analysis IDs and original p-values.
+
+The plot supports vertical scrolling when many analysis records are available.
 
 ### 2. Phenotype Explorer
 
-Select a phenotype parameter to compare its analysis records across knockout genotypes. The graph highlights results with **p < 0.05** and provides scrollable labels for larger sets of records. A summary reports the number of analyses and distinct genotype combinations, while a table shows the underlying gene, allele, strain, analysis ID and p-value information.
+The Phenotype Explorer allows users to select a phenotype parameter and compare its analysis records across different knockout genotypes.
+
+Results are presented as **horizontal grey bars representing `-log10(pvalue)`**, with a **red dashed vertical line at p = 0.05**.
+
+Bars extending beyond this line indicate results with p < 0.05.
+
+The plot provides scrollable labels when many records are available.
+
+A summary displays the number of analysis records and distinct genotype combinations. The underlying data table includes gene symbols, allele symbols, mouse strains, analysis IDs and original p-values.
 
 ### 3. Gene Clustering
 
-This exploratory analysis compares one selected knockout genotype for each of six genes: **Nxn, Prkab1, Ap4e1, Rnf10, Dnase1l2 and Dbn1**. I first identified phenotype parameters measured in at least 100 genes, then selected parameters with enough observed results across the six chosen genotypes. Users can require coverage in **at least four, five or all six** genotypes.
+This exploratory visualisation compares one selected knockout genotype for each of six genes:
 
-The heatmap shows the individual phenotype significance-score patterns. The dendrogram shows the grouping from **average-linkage hierarchical clustering**, and the overlap table shows how many phenotype parameters each genotype pair actually shares.
+**Nxn, Prkab1, Ap4e1, Rnf10, Dnase1l2 and Dbn1.**
+
+I first identified phenotype parameters measured in at least 100 genes and then selected parameters with sufficient observed results across the six chosen genotypes.
+
+Users can change the minimum coverage requirement to include phenotype parameters measured in:
+
+- At least four of the six genotypes
+- At least five of the six genotypes
+- All six genotypes
+
+The dashboard produces three complementary outputs.
+
+**Phenotype-score heatmap:** Displays transformed p-value scores for each genotype–parameter combination. Grey cells indicate missing measurements.
+
+**Hierarchical clustering dendrogram:** Shows how the six genotypes group together based on their patterns of phenotype significance scores, using average-linkage hierarchical clustering.
+
+**Shared phenotype measurements table:** Shows the number of phenotype parameters available for each pair of genotypes, helping users assess how much data supports each comparison.
 
 ## Why I used these methods
 
-**Reactive filtering:** I used `reactive()` to update filtered records when the user changes a genotype, phenotype or clustering setting. This allows the relevant plot, summary and table to use the same selection.
+### Reactive filtering
 
-**Transformed p-values:** `-log10(pvalue)` makes small p-values easier to distinguish on a graph: for example, p = 0.05 is approximately 1.30 and p = 0.001 is 3. A larger score means a smaller p-value, **not necessarily a larger biological effect**. Scores are capped at 50 for the first two plots and at 10 for clustering; p-values stored as zero are treated as capped scores, not exact zero probabilities.
+I used Shiny's `reactive()` function to update the data when users select a different genotype, phenotype parameter or clustering coverage setting.
 
-**Hierarchical clustering:** I used hierarchical clustering rather than k-means because the aim was to explore how a small set of genotypes groups together without choosing the number of clusters in advance. The dendrogram shows the relationships produced by the selected distance and linkage methods.
+This ensures that the relevant visualisation, summary and underlying results use the same filtered data.
 
-**Missing measurements:** I retained unmeasured genotype–parameter combinations as missing (`NA`) instead of filling them with estimated values. These appear as grey heatmap cells. When the same genotype and parameter had several analyses, I used the median transformed score. Pairwise distances are calculated using only phenotype parameters observed in both genotypes, with a minimum overlap check.
+### Horizontal bar charts
 
-**Heatmap and dendrogram:** The heatmap reveals which phenotype parameters contribute scores for each genotype, including missing measurements. The dendrogram summarises the overall grouping under the chosen distance method. Both are useful because the dendrogram alone does not show the underlying score pattern.
+I used horizontal grey bar charts in the Genotype and Phenotype Explorers to make differences in transformed p-values easier to compare.
+
+Horizontal bars also allow longer phenotype and genotype labels to be displayed alongside their associated results.
+
+A red dashed vertical line provides a consistent visual reference for statistical significance. This allows users to identify results meeting the relevant threshold without relying on separate colour-coded categories.
+
+### Transformed p-values
+
+The first two plots use the transformation:
+
+**Score = -log10(p-value)**
+
+For example:
+
+- p = 0.05 corresponds to approximately 1.30.
+- p = 0.001 corresponds to 3.
+- p = 0.0001 corresponds to 4.
+
+A larger score indicates a smaller p-value and therefore stronger statistical evidence against the null hypothesis under the corresponding test. It does **not necessarily indicate a larger biological effect**.
+
+To maintain readable plots, transformed scores are capped at 50 in the Genotype and Phenotype Explorers and at 10 in the clustering analysis.
+
+P-values recorded as zero are treated as capped scores for visualisation rather than interpreted as exact zero probabilities.
+
+### Hierarchical clustering
+
+I selected hierarchical clustering rather than k-means because the purpose was to explore similarity patterns between a small number of genotypes without specifying the number of clusters in advance.
+
+The application uses average-linkage hierarchical clustering.
+
+For each genotype pair, the distance calculation compares transformed scores for phenotype parameters observed in both genotypes. The distance is calculated as the square root of the mean squared difference across their shared parameters.
+
+The dendrogram illustrates the groupings produced by this distance measure and linkage method.
+
+### Missing measurements
+
+Unmeasured genotype–parameter combinations are retained as missing values (`NA`) rather than replaced with estimated values.
+
+Missing measurements appear as grey cells in the heatmap.
+
+When several analyses exist for the same selected genotype and parameter, their median transformed significance score is used.
+
+Pairwise distances are calculated only from observed parameters shared by both genotypes. A minimum overlap check prevents comparisons where fewer than three shared measurements are available.
+
+### Heatmap and dendrogram
+
+The heatmap shows the underlying pattern of transformed phenotype significance scores, including missing measurements.
+
+The dendrogram summarises how the selected genotypes group together under the chosen distance and linkage methods.
+
+Both visualisations are included because the dendrogram alone does not reveal which parameters contribute to the observed score patterns.
 
 ## MySQL database and SQL querying
 
-The group has also developed a **separate MySQL database** for storing and querying the IMPC data. The main phenotype-results table is `phenotype_analysis`, and the database work is documented in the `sql-YI` scripts.
+The group has developed a separate MySQL relational database for storing, organising and querying IMPC data.
 
-I prepared a separate **`collaborator_queries.sql`** file for exploring the five collaborator-requested genes: **Cyp2b13, Trp53bp2, Lrrc51, Cts6 and Apeh**. The queries are designed to:
+The main phenotype-results table is `phenotype_analysis`, and the database structure, indexing, importing and validation scripts are documented in the `sql-YI` folder.
 
-- check the number of imported phenotype analysis records;
-- summarise analysis counts, distinct genotype combinations, phenotype parameters and records with p < 0.05 for each requested gene;
-- retrieve the underlying phenotype records, including alleles, strains, parameters, p-values and analysis IDs.
+A separate SQL query script has been prepared to investigate the five collaborator-requested genes:
 
-The query file is intended to be run against the populated `impc_mouse_phenotype_repro_test` database, for example using DBeaver. **Prepared SQL is not the same as verified execution:** query results should be checked against the database before they are reported as findings or the script is described as tested.
+**Cyp2b13, Trp53bp2, Lrrc51, Cts6 and Apeh.**
 
-**Current integration:** The three Shiny visualisations load the cleaned **CSV**, not a live MySQL connection. SQL queries are a separate part of the workflow. A later enhancement could use `DBI` and `RMariaDB` to query MySQL from Shiny, but this should only be described as implemented after it has been connected and tested.
+The planned queries include:
+
+- Checking the number of imported phenotype analysis records.
+- Retrieving genotype information, including gene accession IDs, alleles and strains.
+- Summarising analysis counts and distinct phenotype parameters.
+- Examining original p-values and identifying records with p < 0.05.
+- Investigating associated parameter groups, experimental procedures, disease associations and homology relationships where supported by the database.
+
+These queries are intended to run against the populated `impc_mouse_phenotype_repro_test` database, for example through DBeaver.
+
+**Prepared SQL is not equivalent to verified SQL execution.** The queries and their results must be tested against the populated database before any findings are presented as validated.
+
+### Current Shiny–MySQL integration
+
+The Shiny dashboard reads the cleaned CSV dataset directly rather than querying MySQL.
+
+The MySQL database and SQL scripts form a separate component of the group workflow.
+
+A future enhancement could connect Shiny to MySQL using the R packages `DBI` and `RMariaDB`, enabling direct retrieval of selected records. This functionality is not implemented in the current dashboard.
 
 ## Interpretation and limitations
 
-- The exploration plots display **analysis records**, so repeated measurements can appear for the same phenotype or genotype.
-- The clustering includes **six selected genotypes**, not every gene in the dataset, and should be interpreted as exploratory.
-- Different genotype pairs may share different measured parameters. Their pairwise distances are therefore based on different overlaps, which may influence the clustering.
-- A small p-value indicates stronger statistical evidence under the corresponding test, but does not establish effect magnitude, direction or biological importance.
+Several limitations should be considered when interpreting the visualisations.
+
+1. **Individual analysis records:** The Genotype and Phenotype Explorers display individual analysis records. Multiple records may therefore appear for the same genotype or phenotype parameter.
+
+2. **Statistical significance versus effect size:** The transformed p-value represents statistical evidence rather than the direction or magnitude of a biological effect. Similar scores do not necessarily imply similar biological responses.
+
+3. **Clustering scope:** The clustering analysis uses six preselected knockout genotypes rather than all genotypes in the dataset. Its findings are exploratory and should not be generalised to the entire IMPC dataset.
+
+4. **Incomplete phenotype coverage:** Different genotype pairs may share different measured parameters. Their pairwise distances can therefore be based on different sets of observations, which may influence the resulting clustering.
+
+5. **Missing values:** Some phenotype measurements and p-values are unavailable. These missing values are retained rather than imputed, and the analyses use available observations.
+
+6. **Score capping:** Very small p-values are capped for visualisation, which improves readability but removes some distinctions between the smallest p-values.
+
+7. **Database integration:** The dashboard currently uses a static cleaned CSV rather than a live MySQL connection. Changes made to the database are therefore not automatically reflected in the dashboard.
 
 ## Reproducibility checks before submission
 
-- Run `app.R` from the uploaded `shiny_dashboard` folder and check all three tabs, both genotype significance thresholds and all three clustering coverage options.
-- Check that the app finds the cleaned CSV from the repository root and that no private database credentials are included in GitHub.
-- Run the SQL queries against the populated MySQL database, retain the tested `.sql` script and verify key record counts before reporting SQL results.
+Before submitting the project:
 
+1. Download or clone the complete GitHub repository and confirm that the cleaned CSV is available at the documented path.
+2. Run `app.R` from the `shiny_dashboard` folder and verify that all three tabs load correctly.
+3. Check that the Genotype and Phenotype Explorers display horizontal grey bars with red dashed significance threshold lines.
+4. Test both Genotype Explorer thresholds, p < 0.05 and p < 0.0001.
+5. Check that the genotype and phenotype summaries update when the selected data changes.
+6. Test the clustering coverage settings for at least four, five and all six genotypes.
+7. Confirm that the heatmap, dendrogram and overlap table render correctly.
+8. Verify that the original p-values in the underlying data tables correspond to the plotted scores.
+9. Confirm that no private database credentials or sensitive connection information are included in the GitHub repository.
+10. Execute the collaborator SQL queries against the populated MySQL database, check the resulting data and retain the tested SQL scripts for reproducibility.
+
+## Summary
+
+The IMPC Mouse Phenotype Explorer provides an interactive interface for investigating knockout mouse phenotype associations.
+
+The two horizontal bar-chart explorers allow users to examine statistical significance patterns for selected genotypes and phenotypes, while hierarchical clustering provides an exploratory comparison of six knockout genotypes.
+
+Together with the group's cleaned IMPC dataset and separate MySQL database, the dashboard supports reproducible data exploration and interpretation while making the limitations of p-value-based analysis explicit.
