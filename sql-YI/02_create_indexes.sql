@@ -1,4 +1,4 @@
-USE impc_mouse_phenotype_repro_test;
+USE impc_mouse_phenotype_restore2;
 
 CREATE INDEX idx_phenotype_gene_accession
     ON phenotype_analysis (gene_accession_id);
@@ -53,6 +53,6 @@ CREATE INDEX idx_parameter_group_member_parameter
 
 SELECT COUNT(*) AS named_index_count
 FROM information_schema.statistics
-WHERE table_schema = 'impc_mouse_phenotype_repro_test'
+WHERE table_schema = DATABASE()
   AND LEFT(index_name, 4) = 'idx_'
   AND seq_in_index = 1;

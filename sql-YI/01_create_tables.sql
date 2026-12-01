@@ -1,4 +1,4 @@
-USE impc_mouse_phenotype_repro_test;
+USE impc_mouse_phenotype_restore2;
 
 CREATE TABLE IF NOT EXISTS mouse_genes (
     mgi_mouse_gene_id VARCHAR(20) NOT NULL,
@@ -177,5 +177,5 @@ CREATE TABLE IF NOT EXISTS parameter_group_members (
 
 SELECT COUNT(*) AS table_count
 FROM information_schema.tables
-WHERE table_schema = 'impc_mouse_phenotype_repro_test'
+WHERE table_schema = DATABASE()
   AND table_type = 'BASE TABLE';

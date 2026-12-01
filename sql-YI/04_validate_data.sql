@@ -1,4 +1,4 @@
-USE impc_mouse_phenotype_repro_test;
+USE impc_mouse_phenotype_restore2;
 
 -- 1. Check table, constraint, and named index counts.
 SELECT
@@ -79,101 +79,134 @@ ORDER BY table_name;
 
 -- 3. Check foreign-key coverage, value ranges, and species consistency.
 -- All issue counts should be zero.
+
 SELECT 'phenotype_analysis -> mouse_genes' AS check_name,
        COUNT(*) AS issue_count
 FROM phenotype_analysis AS p
-LEFT JOIN mouse_genes AS g ON g.mgi_mouse_gene_id = p.gene_accession_id
+LEFT JOIN mouse_genes AS g
+       ON g.mgi_mouse_gene_id = p.gene_accession_id
 WHERE g.mgi_mouse_gene_id IS NULL
 
 UNION ALL
+
 SELECT 'phenotype_analysis -> phenotype_parameters', COUNT(*)
 FROM phenotype_analysis AS p
-LEFT JOIN phenotype_parameters AS c ON c.parameter_id = p.parameter_id
-WHERE p.parameter_id IS NOT NULL AND c.parameter_id IS NULL
+LEFT JOIN phenotype_parameters AS c
+       ON c.parameter_id = p.parameter_id
+WHERE p.parameter_id IS NOT NULL
+  AND c.parameter_id IS NULL
 
 UNION ALL
+
 SELECT 'disease_information -> mouse_genes', COUNT(*)
 FROM disease_information AS d
-LEFT JOIN mouse_genes AS g ON g.mgi_mouse_gene_id = d.mgi_mouse_gene_id
+LEFT JOIN mouse_genes AS g
+       ON g.mgi_mouse_gene_id = d.mgi_mouse_gene_id
 WHERE g.mgi_mouse_gene_id IS NULL
 
 UNION ALL
+
 SELECT 'disease_information -> diseases', COUNT(*)
 FROM disease_information AS d
-LEFT JOIN diseases AS c ON c.doid = d.doid
+LEFT JOIN diseases AS c
+       ON c.doid = d.doid
 WHERE c.doid IS NULL
 
 UNION ALL
+
 SELECT 'disease_genotype_links -> diseases', COUNT(*)
 FROM disease_genotype_links AS l
-LEFT JOIN diseases AS c ON c.doid = l.doid
+LEFT JOIN diseases AS c
+       ON c.doid = l.doid
 WHERE c.doid IS NULL
 
 UNION ALL
+
 SELECT 'impc_parameter_description -> phenotype_parameters', COUNT(*)
 FROM impc_parameter_description AS d
-LEFT JOIN phenotype_parameters AS c ON c.parameter_id = d.parameter_id
+LEFT JOIN phenotype_parameters AS c
+       ON c.parameter_id = d.parameter_id
 WHERE c.parameter_id IS NULL
 
 UNION ALL
+
 SELECT 'impc_procedure -> impc_parameter_description', COUNT(*)
 FROM impc_procedure AS p
 LEFT JOIN impc_parameter_description AS d
-    ON d.impc_parameter_orig_id = p.impc_parameter_orig_id
+       ON d.impc_parameter_orig_id = p.impc_parameter_orig_id
 WHERE d.impc_parameter_orig_id IS NULL
 
 UNION ALL
+
 SELECT 'homology_relationships.query_gene_id -> homology_genes', COUNT(*)
 FROM homology_relationships AS r
-LEFT JOIN homology_genes AS g ON g.ensembl_gene_id = r.query_gene_id
+LEFT JOIN homology_genes AS g
+       ON g.ensembl_gene_id = r.query_gene_id
 WHERE g.ensembl_gene_id IS NULL
 
 UNION ALL
+
 SELECT 'homology_relationships.target_gene_id -> homology_genes', COUNT(*)
 FROM homology_relationships AS r
-LEFT JOIN homology_genes AS g ON g.ensembl_gene_id = r.target_gene_id
+LEFT JOIN homology_genes AS g
+       ON g.ensembl_gene_id = r.target_gene_id
 WHERE g.ensembl_gene_id IS NULL
 
 UNION ALL
+
 SELECT 'mouse_gene_ensembl_candidates -> mouse_genes', COUNT(*)
 FROM mouse_gene_ensembl_candidates AS c
-LEFT JOIN mouse_genes AS g ON g.mgi_mouse_gene_id = c.mgi_mouse_gene_id
+LEFT JOIN mouse_genes AS g
+       ON g.mgi_mouse_gene_id = c.mgi_mouse_gene_id
 WHERE g.mgi_mouse_gene_id IS NULL
 
 UNION ALL
+
 SELECT 'mouse_gene_ensembl_candidates -> homology_genes', COUNT(*)
 FROM mouse_gene_ensembl_candidates AS c
-LEFT JOIN homology_genes AS g ON g.ensembl_gene_id = c.ensembl_gene_id
+LEFT JOIN homology_genes AS g
+       ON g.ensembl_gene_id = c.ensembl_gene_id
 WHERE g.ensembl_gene_id IS NULL
 
 UNION ALL
+
 SELECT 'parameter_group_members -> parameter_groups', COUNT(*)
 FROM parameter_group_members AS m
-LEFT JOIN parameter_groups AS g ON g.parameter_group_id = m.parameter_group_id
+LEFT JOIN parameter_groups AS g
+       ON g.parameter_group_id = m.parameter_group_id
 WHERE g.parameter_group_id IS NULL
 
 UNION ALL
+
 SELECT 'parameter_group_members -> phenotype_parameters', COUNT(*)
 FROM parameter_group_members AS m
-LEFT JOIN phenotype_parameters AS c ON c.parameter_id = m.parameter_id
+LEFT JOIN phenotype_parameters AS c
+       ON c.parameter_id = m.parameter_id
 WHERE c.parameter_id IS NULL
 
 UNION ALL
+
 SELECT 'pvalue_outside_0_1', COUNT(*)
 FROM phenotype_analysis
 WHERE pvalue < 0 OR pvalue > 1
 
 UNION ALL
+
 SELECT 'target_identity_percent_outside_0_100', COUNT(*)
 FROM homology_relationships
-WHERE target_identity_percent < 0 OR target_identity_percent > 100
+WHERE target_identity_percent < 0
+   OR target_identity_percent > 100
 
 UNION ALL
+
 SELECT 'homology_species_mismatch', COUNT(*)
 FROM homology_relationships AS r
-JOIN homology_genes AS q ON q.ensembl_gene_id = r.query_gene_id
-JOIN homology_genes AS t ON t.ensembl_gene_id = r.target_gene_id
-WHERE r.query_species <> q.species OR r.target_species <> t.species;
+JOIN homology_genes AS q
+     ON q.ensembl_gene_id = r.query_gene_id
+JOIN homology_genes AS t
+     ON t.ensembl_gene_id = r.target_gene_id
+WHERE r.query_species <> q.species
+   OR r.target_species <> t.species;
 
 -- 4. Check missing values and column definitions in the phenotype data.
 SELECT

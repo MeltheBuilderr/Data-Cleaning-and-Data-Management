@@ -4,8 +4,10 @@
 -- The six LOAD DATA LOCAL INFILE statements require local file loading
 -- to be enabled on the MySQL server and in the client connection.
 
+-- Replace 'your path/' with the local directory that contains the CSV files.
+
 -- Step 1. Run on an empty database after creating the tables and indexes.
-USE impc_mouse_phenotype_repro_test;
+USE impc_mouse_phenotype_restore2;
 
 ROLLBACK;
 
@@ -26,7 +28,7 @@ CREATE TEMPORARY TABLE stg_impc_parameter_description LIKE impc_parameter_descri
 
 START TRANSACTION;
 
-LOAD DATA LOCAL INFILE 'E:/Studyyiyi/4people/final_data/IMPC_parameter_description.csv'
+LOAD DATA LOCAL INFILE 'your path/IMPC_parameter_description.csv'
 INTO TABLE stg_impc_parameter_description
 CHARACTER SET utf8mb4
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"' ESCAPED BY '"'
@@ -38,7 +40,7 @@ SET impc_parameter_orig_id = CAST(NULLIF(TRIM(@orig_id), '') AS UNSIGNED),
     parameter_description = NULLIF(NULLIF(TRIM(@description), ''), 'NA'),
     parameter_id = NULLIF(TRIM(TRAILING '\r' FROM TRIM(@parameter_id)), '');
 
-LOAD DATA LOCAL INFILE 'E:/Studyyiyi/4people/final_data/Disease_information.csv'
+LOAD DATA LOCAL INFILE 'your path/Disease_information.csv'
 INTO TABLE stg_disease_information
 CHARACTER SET utf8mb4
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"' ESCAPED BY '"'
@@ -55,7 +57,7 @@ SET human_gene_symbol = NULLIF(TRIM(@human_gene_symbol), ''),
     mouse_gene_symbol = NULLIF(TRIM(@mouse_gene_symbol), ''),
     mgi_mouse_gene_id = NULLIF(TRIM(TRAILING '\r' FROM TRIM(@mgi_mouse_gene_id)), '');
 
-LOAD DATA LOCAL INFILE 'E:/Studyyiyi/4people/final_data/disease_genotype_links.csv'
+LOAD DATA LOCAL INFILE 'your path/disease_genotype_links.csv'
 INTO TABLE stg_disease_genotype_links
 CHARACTER SET utf8mb4
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"' ESCAPED BY '"'
@@ -95,7 +97,7 @@ INSERT INTO disease_genotype_links (doid, mouse_genotype_id)
 SELECT doid, mouse_genotype_id
 FROM stg_disease_genotype_links;
 
-LOAD DATA LOCAL INFILE 'E:/Studyyiyi/4people/final_data/IMPC_procedure.csv'
+LOAD DATA LOCAL INFILE 'your path/IMPC_procedure.csv'
 INTO TABLE impc_procedure
 CHARACTER SET utf8mb4
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"' ESCAPED BY '"'
@@ -113,7 +115,7 @@ SET impc_parameter_orig_id = CAST(
         ELSE NULL
     END;
 
-LOAD DATA LOCAL INFILE 'E:/Studyyiyi/4people/final_data/bespoke_homology_genes.csv'
+LOAD DATA LOCAL INFILE 'your path/bespoke_homology_genes.csv'
 INTO TABLE homology_genes
 CHARACTER SET utf8mb4
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"' ESCAPED BY '"'
@@ -124,7 +126,7 @@ SET ensembl_gene_id = NULLIF(TRIM(@ensembl_gene_id), ''),
     species = NULLIF(TRIM(@species), ''),
     gene_name = NULLIF(NULLIF(TRIM(TRAILING '\r' FROM TRIM(@gene_name)), ''), 'NA');
 
-LOAD DATA LOCAL INFILE 'E:/Studyyiyi/4people/final_data/bespoke_homology_relationships.csv'
+LOAD DATA LOCAL INFILE 'your path/bespoke_homology_relationships.csv'
 INTO TABLE homology_relationships
 CHARACTER SET utf8mb4
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"' ESCAPED BY '"'
@@ -221,7 +223,7 @@ DROP TEMPORARY TABLE
     stg_disease_genotype_links,
     stg_impc_parameter_description;
 
--- Step 2. Import files_clean_FINAL_cleaned.csv manually in DBeaver.
+-- Step 2. Import your path/files_clean_FINAL_cleaned.csv manually in DBeaver.
 -- Before importing, compare the CSV's gene_accession_id and parameter_id
 -- values with the two parent tables. Prepare distinct lists of missing IDs
 -- and import them into mouse_genes(mgi_mouse_gene_id) and
@@ -232,7 +234,7 @@ DROP TEMPORARY TABLE
 -- Keep foreign-key checks enabled. Verify 27971 rows before Step 3.
 
 -- Step 3. Run after the manual phenotype_analysis import has been committed.
-USE impc_mouse_phenotype_repro_test;
+USE impc_mouse_phenotype_restore2;
 
 DROP TEMPORARY TABLE IF EXISTS stg_recomputed_candidates;
 CREATE TEMPORARY TABLE stg_recomputed_candidates
