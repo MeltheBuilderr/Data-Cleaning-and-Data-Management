@@ -1,4 +1,8 @@
-USE impc_mouse_phenotype_restore2;
+-- Run once after 01. The final SELECT should report 18 named indexes.
+USE impc_mouse_phenotype_restore3;
+
+CREATE INDEX idx_lacz_tissue_status
+    ON phenotype_lacz (tissue_code, lacz_status);
 
 CREATE INDEX idx_phenotype_gene_accession
     ON phenotype_analysis (gene_accession_id);

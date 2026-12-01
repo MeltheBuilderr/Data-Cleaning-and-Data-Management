@@ -1,8 +1,26 @@
-USE impc_mouse_phenotype_restore2;
+-- Build in a new schema. If CREATE DATABASE reports that it already exists,
+-- stop and choose a fresh name consistently across scripts 01-05.
+CREATE DATABASE impc_mouse_phenotype_restore3
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE impc_mouse_phenotype_restore3;
 
 CREATE TABLE IF NOT EXISTS mouse_genes (
     mgi_mouse_gene_id VARCHAR(20) NOT NULL,
     PRIMARY KEY (mgi_mouse_gene_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mouse_alleles (
+    mgi_mouse_gene_id VARCHAR(20) NOT NULL,
+    allele_symbol VARCHAR(128) NOT NULL,
+    PRIMARY KEY (mgi_mouse_gene_id, allele_symbol),
+    CONSTRAINT fk_allele_mouse_gene FOREIGN KEY (mgi_mouse_gene_id)
+        REFERENCES mouse_genes (mgi_mouse_gene_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE lacz_tissues (
+    tissue_code VARCHAR(24) PRIMARY KEY,
+    tissue_name VARCHAR(64) NOT NULL UNIQUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS diseases (
@@ -30,6 +48,15 @@ CREATE TABLE IF NOT EXISTS parameter_groups (
     UNIQUE KEY uq_parameter_group_name (group_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+USE impc_mouse_phenotype_restore3;
+
+CREATE TABLE IF NOT EXISTS phenotype_parameters (
+    parameter_id VARCHAR(64) NOT NULL,
+    PRIMARY KEY (parameter_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SHOW TABLES;
+
 CREATE TABLE IF NOT EXISTS phenotype_analysis (
     analysis_id VARCHAR(32) NOT NULL,
     gene_accession_id VARCHAR(20) NOT NULL,
@@ -40,17 +67,6 @@ CREATE TABLE IF NOT EXISTS phenotype_analysis (
     pvalue DOUBLE NULL,
     parameter_name VARCHAR(255) NOT NULL,
     mouse_life_stage VARCHAR(64) NULL,
-    lacz_blood VARCHAR(32) NULL,
-    lacz_brain VARCHAR(32) NULL,
-    lacz_colon VARCHAR(32) NULL,
-    lacz_eye VARCHAR(32) NULL,
-    lacz_heart VARCHAR(32) NULL,
-    lacz_kidney VARCHAR(32) NULL,
-    lacz_liver VARCHAR(32) NULL,
-    lacz_lung VARCHAR(32) NULL,
-    lacz_skeletal_muscle VARCHAR(32) NULL,
-    lacz_skin VARCHAR(32) NULL,
-    lacz_vascular_system VARCHAR(32) NULL,
     source_file VARCHAR(255) NOT NULL,
     PRIMARY KEY (analysis_id),
     UNIQUE KEY uq_phenotype_analysis_source_file (source_file),
@@ -60,8 +76,38 @@ CREATE TABLE IF NOT EXISTS phenotype_analysis (
     CONSTRAINT fk_phenotype_parameter
         FOREIGN KEY (parameter_id)
         REFERENCES phenotype_parameters (parameter_id),
+    CONSTRAINT fk_phenotype_gene_allele
+        FOREIGN KEY (gene_accession_id, allele_symbol)
+        REFERENCES mouse_alleles (mgi_mouse_gene_id, allele_symbol),
     CONSTRAINT chk_phenotype_pvalue CHECK (pvalue BETWEEN 0 AND 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE phenotype_lacz (
+    analysis_id VARCHAR(32) NOT NULL,
+    tissue_code VARCHAR(24) NOT NULL,
+    lacz_status VARCHAR(32) NULL,
+    PRIMARY KEY (analysis_id, tissue_code),
+    CONSTRAINT fk_lacz_analysis FOREIGN KEY (analysis_id)
+        REFERENCES phenotype_analysis (analysis_id),
+    CONSTRAINT fk_lacz_tissue FOREIGN KEY (tissue_code)
+        REFERENCES lacz_tissues (tissue_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Persistent parsed CSV snapshot. LIKE preserves types and CHECK but omits FKs.
+CREATE TABLE stg_phenotype_analysis LIKE phenotype_analysis;
+
+ALTER TABLE stg_phenotype_analysis
+    ADD COLUMN lacz_blood VARCHAR(32) NULL,
+    ADD COLUMN lacz_brain VARCHAR(32) NULL,
+    ADD COLUMN lacz_colon VARCHAR(32) NULL,
+    ADD COLUMN lacz_eye VARCHAR(32) NULL,
+    ADD COLUMN lacz_heart VARCHAR(32) NULL,
+    ADD COLUMN lacz_kidney VARCHAR(32) NULL,
+    ADD COLUMN lacz_liver VARCHAR(32) NULL,
+    ADD COLUMN lacz_lung VARCHAR(32) NULL,
+    ADD COLUMN lacz_skeletal_muscle VARCHAR(32) NULL,
+    ADD COLUMN lacz_skin VARCHAR(32) NULL,
+    ADD COLUMN lacz_vascular_system VARCHAR(32) NULL;
 
 CREATE TABLE IF NOT EXISTS disease_information (
     disease_information_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

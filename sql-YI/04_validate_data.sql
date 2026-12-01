@@ -1,4 +1,5 @@
-USE impc_mouse_phenotype_restore2;
+-- Select the intended rebuild or restore schema as the active database.
+-- Review every result grid before exporting or accepting a dump.
 
 -- 1. Check table, constraint, and named index counts.
 SELECT
@@ -52,7 +53,7 @@ WHERE table_schema = DATABASE()
 GROUP BY table_name, index_name, non_unique
 ORDER BY table_name, non_unique, index_name;
 
--- 2. Compare the row counts of all 13 tables with the Group 9 baseline.
+-- 2. Compare all 17 tables with the Group 9 baseline.
 SELECT
     table_name,
     expected_rows,
@@ -74,6 +75,13 @@ FROM (
     UNION ALL SELECT 'parameter_group_members', 479, COUNT(*) FROM parameter_group_members
     UNION ALL SELECT 'mouse_gene_ensembl_candidates', 6742, COUNT(*)
         FROM mouse_gene_ensembl_candidates
+    UNION ALL SELECT 'mouse_alleles',
+        COUNT(DISTINCT gene_accession_id, allele_symbol),
+        (SELECT COUNT(*) FROM mouse_alleles)
+    FROM stg_phenotype_analysis
+    UNION ALL SELECT 'lacz_tissues', 11, COUNT(*) FROM lacz_tissues
+    UNION ALL SELECT 'phenotype_lacz', 307681, COUNT(*) FROM phenotype_lacz
+    UNION ALL SELECT 'stg_phenotype_analysis', 27971, COUNT(*) FROM stg_phenotype_analysis
 ) AS row_audit
 ORDER BY table_name;
 
@@ -276,3 +284,95 @@ LEFT JOIN phenotype_analysis AS p ON p.parameter_id = m.parameter_id
 GROUP BY expected.group_name, expected.parameter_count, expected.analysis_count,
          g.parameter_group_id
 ORDER BY expected.group_name;
+
+-- 7. Procedure coverage. A valid parent parameter ID can still lack metadata.
+-- Missing metadata is reported as a coverage gap, with the phenotype row kept.
+WITH parameter_coverage AS (
+    SELECT d.parameter_id,
+           COUNT(DISTINCT p.procedure_name) AS procedure_count
+    FROM impc_parameter_description AS d
+    LEFT JOIN impc_procedure AS p
+      ON p.impc_parameter_orig_id = d.impc_parameter_orig_id
+    GROUP BY d.parameter_id
+)
+SELECT COUNT(*) AS total_phenotype_rows,
+       SUM(a.parameter_id IS NULL) AS missing_parameter_id,
+       SUM(a.parameter_id IS NOT NULL AND c.parameter_id IS NULL)
+           AS parameter_metadata_not_found,
+       SUM(COALESCE(c.procedure_count = 0, FALSE)) AS procedure_not_found,
+       SUM(COALESCE(c.procedure_count = 1, FALSE)) AS one_procedure_name,
+       SUM(COALESCE(c.procedure_count > 1, FALSE)) AS multiple_procedure_names
+FROM phenotype_analysis AS a
+LEFT JOIN parameter_coverage AS c ON c.parameter_id = a.parameter_id;
+
+-- 8. Exact checks against each retained CSV analysis and each of its 11 tissue cells.
+-- String comparisons are binary after parsing. NULL-safe equality keeps missing
+-- measurements distinct from explicitly reported expression states.
+SELECT 'missing_analysis_id' AS check_name, COUNT(*) AS issue_count
+FROM stg_phenotype_analysis AS s
+LEFT JOIN phenotype_analysis AS p USING (analysis_id)
+WHERE p.analysis_id IS NULL
+UNION ALL
+SELECT 'extra_analysis_id', COUNT(*)
+FROM phenotype_analysis AS p
+LEFT JOIN stg_phenotype_analysis AS s USING (analysis_id)
+WHERE s.analysis_id IS NULL
+UNION ALL
+SELECT 'analysis_fields_differ', COUNT(*)
+FROM stg_phenotype_analysis AS s
+JOIN phenotype_analysis AS p USING (analysis_id)
+WHERE NOT (
+    CAST(JSON_ARRAY(s.analysis_id, s.gene_accession_id, s.gene_symbol, s.allele_symbol,
+         s.strain_name, s.parameter_id, s.parameter_name, s.mouse_life_stage,
+         s.source_file) AS BINARY)
+    <=>
+    CAST(JSON_ARRAY(p.analysis_id, p.gene_accession_id, p.gene_symbol, p.allele_symbol,
+         p.strain_name, p.parameter_id, p.parameter_name, p.mouse_life_stage,
+         p.source_file) AS BINARY)
+) OR NOT (s.pvalue <=> p.pvalue)
+UNION ALL
+SELECT 'allele_gene_pair_not_found', COUNT(*)
+FROM phenotype_analysis AS p
+LEFT JOIN mouse_alleles AS a
+  ON a.mgi_mouse_gene_id = p.gene_accession_id AND a.allele_symbol = p.allele_symbol
+WHERE p.allele_symbol IS NOT NULL AND a.mgi_mouse_gene_id IS NULL;
+
+-- Use the fixed input columns to define the expected tissue set.
+WITH expected_lacz AS (
+    SELECT s.analysis_id, j.tissue_code,
+           CASE j.tissue_code
+               WHEN 'blood' THEN s.lacz_blood
+               WHEN 'brain' THEN s.lacz_brain
+               WHEN 'colon' THEN s.lacz_colon
+               WHEN 'eye' THEN s.lacz_eye
+               WHEN 'heart' THEN s.lacz_heart
+               WHEN 'kidney' THEN s.lacz_kidney
+               WHEN 'liver' THEN s.lacz_liver
+               WHEN 'lung' THEN s.lacz_lung
+               WHEN 'skeletal_muscle' THEN s.lacz_skeletal_muscle
+               WHEN 'skin' THEN s.lacz_skin
+               WHEN 'vascular_system' THEN s.lacz_vascular_system
+           END AS expected_status
+    FROM stg_phenotype_analysis AS s
+    CROSS JOIN JSON_TABLE(
+        '["blood","brain","colon","eye","heart","kidney","liver","lung","skeletal_muscle","skin","vascular_system"]',
+        '$[*]' COLUMNS (tissue_code VARCHAR(24) PATH '$')
+    ) AS j
+)
+SELECT COUNT(*) AS expected_lacz_cells,
+       SUM(l.analysis_id IS NULL) AS missing_lacz_cells,
+       SUM(l.analysis_id IS NOT NULL AND NOT (
+           CAST(e.expected_status AS BINARY) <=> CAST(l.lacz_status AS BINARY)
+       )) AS lacz_values_differ,
+       (SELECT COUNT(*) FROM phenotype_lacz) - COUNT(l.analysis_id) AS extra_lacz_cells
+FROM expected_lacz AS e
+LEFT JOIN phenotype_lacz AS l
+  ON l.analysis_id = e.analysis_id
+ AND l.tissue_code = e.tissue_code COLLATE utf8mb4_unicode_ci;
+
+
+
+SELECT COUNT(*) AS total_lacz_rows,
+       COUNT(*) - COUNT(lacz_status) AS null_status_rows,
+       COUNT(lacz_status) AS non_null_status_rows
+FROM impc_mouse_phenotype_restore3.phenotype_lacz;
