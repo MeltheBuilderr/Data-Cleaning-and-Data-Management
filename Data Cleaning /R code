@@ -2,10 +2,10 @@
 library(dplyr)
 library(stringr)
 
-sop <- read.csv("/Users/melaniekoh/Desktop/DCDM/IMPC_SOP_2026.csv")
-parameter <- read.csv("/Users/melaniekoh/Desktop/DCDM/IMPC_parameter_description.txt", strip.white = TRUE)
+sop <- read.csv("IMPC_SOP_2026.csv")
+parameter <- read.csv("IMPC_parameter_description.txt", strip.white = TRUE)
 data_path <- "group9_data"
-setwd("/Users/melaniekoh/Desktop/DCDM")
+setwd("/Desktop/DCDM")
 basepath <- list.files(path = data_path,pattern = "\\.csv$",full.names = TRUE,recursive = TRUE,ignore.case = TRUE)
 
 # Correct data entry from sop
@@ -821,6 +821,8 @@ files_clean$allele_symbol[23965] <- "Ilrun<Gt(IST12471H5)Tigm>" #not assumption.
 n_openp  <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
 n_closep <- nchar(gsub("[^)]", "", files_clean$allele_symbol))
 # Find allele symbol with extra open parentheses next to >
+one_more_openp <- !is.na(files_clean$allele_symbol) &
+  (n_openp - n_closep == 1)
 end_openp <- one_more_openp & grepl("\\(>$", files_clean$allele_symbol)
 sum(end_openp) #19
 table(files_clean$allele_symbol[end_openp])
@@ -842,9 +844,6 @@ sum(grepl("<\\(", files_clean$allele_symbol), na.rm = TRUE)
 # Recalculate parenthesis counts
 n_openp  <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
 n_closep <- nchar(gsub("[^)]", "", files_clean$allele_symbol))
-
-one_more_openp <- !is.na(files_clean$allele_symbol) &
-  (n_openp - n_closep == 1)
 
 # Find and fix double opening parentheses
 double_openp <- one_more_openp & grepl("\\(\\(", files_clean$allele_symbol)
@@ -932,10 +931,15 @@ table(files_clean$allele_symbol[paren_after_close])
 files_clean$allele_symbol[paren_after_close] <- sub("\\)\\(", ")", files_clean$allele_symbol[paren_after_close])
 sum(grepl("\\(\\(", files_clean$allele_symbol), na.rm = TRUE)
 
-# More than one extra opening parenthesis
-sum(!is.na(files_clean$allele_symbol) &
-      (n_open - n_close > 1))
+# Recalculate parenthesis counts using the current allele symbols
+n_openp <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
+n_closep <- nchar(gsub("[^)]", "", files_clean$allele_symbol))
 
+# More than one extra closing parenthesis
+more_than_one_close <- !is.na(files_clean$allele_symbol) &
+  (n_closep - n_openp > 1)
+
+sum(more_than_one_close)
 table(files_clean$allele_symbol[one_more_openp])
 
 # Identify all allele symbol suffix
@@ -1363,14 +1367,41 @@ for (col in lacz_fill) {
 }
 # Remove the 7 dups 
 files_clean <- files_clean[!grepl("_1\\.csv$", files_clean$source_file), ]
+
 # Rename column to follow SOP
 names(files_clean)[names(files_clean) == "parameter_stable_id"] <- "parameter_id"
 names(files_clean)[names(files_clean) == "p_value"] <- "pvalue"
 
-# Final checks
+# Final quality control
+# Dimensions
 dim(files_clean)
-colSums(is.na(files_clean))
-str(files_clean)
 
-write.csv(files_clean, "/Users/melaniekoh/Desktop/DCDM/files_clean_FINAL.csv", row.names = FALSE)
+# Missing values
+colSums(is.na(files_clean))
+
+# Unique analysis IDs
+sum(duplicated(files_clean$analysis_id))
+
+# Invalid p-values
+sum(files_clean$pvalue < 0 | files_clean$pvalue > 1,
+    na.rm = TRUE)
+
+# Literal missing-value strings
+sum(files_clean$gene_symbol == "NANA", na.rm = TRUE)
+sum(files_clean$allele_symbol == "NANA", na.rm = TRUE)
+
+# Allele-symbol parenthesis balance
+n_open <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
+n_close <- nchar(gsub("[^)]", "", files_clean$allele_symbol))
+
+sum(!is.na(files_clean$allele_symbol) &
+      n_open != n_close)
+
+# Remaining duplicate records
+sum(duplicated(files_clean))
+
+# Remaining duplicate source files
+sum(grepl("_1\\.csv$", files_clean$source_file))
+
+write.csv(files_clean, "files_clean_FINAL.csv", row.names = FALSE)
 
