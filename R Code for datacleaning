@@ -2,10 +2,10 @@
 library(dplyr)
 library(stringr)
 
-sop <- read.csv("/Users/melaniekoh/Desktop/DCDM/IMPC_SOP_2026.csv")
-parameter <- read.csv("/Users/melaniekoh/Desktop/DCDM/IMPC_parameter_description.txt", strip.white = TRUE)
+sop <- read.csv("/Users/xxxxx/Desktop/DCDM/IMPC_SOP_2026.csv")
+parameter <- read.csv("/Users/xxxxx/Desktop/DCDM/IMPC_parameter_description.txt", strip.white = TRUE)
 data_path <- "group9_data"
-setwd("/Users/melaniekoh/Desktop/DCDM")
+setwd("/Users/xxxxx/Desktop/DCDM")
 basepath <- list.files(path = data_path,pattern = "\\.csv$",full.names = TRUE,recursive = TRUE,ignore.case = TRUE)
 
 # Correct data entry from sop
@@ -1374,5 +1374,5 @@ dim(files_clean)
 colSums(is.na(files_clean))
 str(files_clean)
 
-write.csv(files_clean, "/Users/melaniekoh/Desktop/DCDM/files_clean_FINAL.csv", row.names = FALSE)
+write.csv(files_clean, "/Users/xxxxx/Desktop/DCDM/files_clean_FINAL.csv", row.names = FALSE)
 
