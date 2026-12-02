@@ -1,6 +1,9 @@
 <<<<<<< HEAD
 =======
+<<<<<<< HEAD
+=======
 <<<<<<< HEAD:sql-YI/04_validate_data.sql
+>>>>>>> origin/main
 -- Select the intended rebuild or restore schema as the active database.
 -- Review every result grid before exporting or accepting a dump.
 
@@ -378,6 +381,9 @@ LEFT JOIN phenotype_lacz AS l
 SELECT COUNT(*) AS total_lacz_rows,
        COUNT(*) - COUNT(lacz_status) AS null_status_rows,
        COUNT(lacz_status) AS non_null_status_rows
+<<<<<<< HEAD
+FROM phenotype_lacz;
+=======
 FROM impc_mouse_phenotype_restore3.phenotype_lacz;
 =======
 >>>>>>> origin/main
@@ -763,4 +769,5 @@ FROM phenotype_lacz;
 =======
 FROM impc_mouse_phenotype_restore3.phenotype_lacz;
 >>>>>>> 41e72be (update the sql scripts):sql-YI/01_validate_data.sql
+>>>>>>> origin/main
 >>>>>>> origin/main
