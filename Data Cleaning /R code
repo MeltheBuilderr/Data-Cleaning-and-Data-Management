@@ -1,11 +1,10 @@
+rm(list=ls())
 # Load functions
 library(dplyr)
 library(stringr)
 
-sop <- read.csv("IMPC_SOP_2026.csv")
-parameter <- read.csv("IMPC_parameter_description.txt", strip.white = TRUE)
 data_path <- "group9_data"
-setwd("/Desktop/DCDM")
+# unzip group9 raw data first
 basepath <- list.files(path = data_path,pattern = "\\.csv$",full.names = TRUE,recursive = TRUE,ignore.case = TRUE)
 
 # Correct data entry from sop
@@ -57,16 +56,11 @@ files_clean$analysis_id[nchar(files_clean$analysis_id) != 12]
 which(files_clean$analysis_id == "")
 sum(files_clean$analysis_id == "", na.rm = TRUE)
 
-# Replace value and check 
-files_clean[c(20014, 20220, 16693, 17401), 
-            c("strain_name", "parameter_stable_id", "lacz_colon", "analysis_id", "source_file")]
-files_clean$strain_name[20014] <- "C57BL/6NJ"
-files_clean[20014,'strain_name']
-files_clean$parameter_stable_id[20220] <- "IMPC_EYE_016_001"
-files_clean[20220,'parameter_stable_id']
-files_clean$lacz_colon[16693] <- "no expression"
-files_clean[16693,"lacz_colon"]
-files_clean[17401,"analysis_id"] <- "an6601057862"
+# Replace value
+files_clean$strain_name[files_clean$source_file == "an7448120692.csv"] <- "C57BL/6NJ" 
+files_clean$parameter_stable_id[files_clean$source_file == "an7517835961.csv"] <- "IMPC_EYE_016_001"
+files_clean$lacz_colon[files_clean$source_file == "an6361581748.csv"] <- "no expression"
+files_clean$analysis_id[files_clean$source_file == "an6601057862.csv"] <- "an6601057862"
 
 # Remove duplicated columns and check final column numbers
 files_clean <- files_clean %>% 
@@ -693,7 +687,6 @@ files_clean$gene_symbol <- gsub("[^A-Za-z0-9]", "", files_clean$gene_symbol)
 files_clean$gene_symbol[files_clean$gene_symbol %in% "4933427D14RIK"] <- "4933427D14Rik"
 lower_first <- !is.na(files_clean$gene_symbol) & grepl("^[a-z]", files_clean$gene_symbol)
 
-lower_first <- !is.na(files_clean$gene_symbol) & grepl("^[a-z]", files_clean$gene_symbol)
 files_clean$gene_symbol[lower_first] <- str_to_title(files_clean$gene_symbol[lower_first])
 still_caps <- !is.na(files_clean$gene_symbol) & 
   grepl("^[A-Z0-9]+$", files_clean$gene_symbol) &
@@ -747,8 +740,8 @@ typos <- prefix != files_clean$gene_symbol &
   !is.na(prefix) & !is.na(files_clean$gene_symbol)
 files_clean[typos, c("gene_symbol", "allele_symbol", "source_file")]  # 18062      Chmp4c Chmp4<tm1b(EUCOMM)Wtsi> an6816348624.csv & 18792        Maea        tm1b(EUCOMM)Wtsi> an7050623477.csv
 # Fix it manually
-files_clean$allele_symbol[18062] <- "Chmp4c<tm1b(EUCOMM)Wtsi>"
-files_clean$allele_symbol[18792] <- "Maea<tm1b(EUCOMM)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an6816348624.csv"] <- "Chmp4c<tm1b(EUCOMM)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an7050623477.csv"] <- "Maea<tm1b(EUCOMM)Wtsi>"
 
 # Fix the ones with extra punctuations
 punc <- gsub("[^A-Za-z0-9]", "", prefix) == files_clean$gene_symbol &
@@ -784,7 +777,6 @@ n_close <- nchar(gsub("[^)]", "", suffix))
 # More closing ) than opening (
 n_openp  <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
 n_closep <- nchar(gsub("[^)]", "", files_clean$allele_symbol))
-extra_close <- !is.na(files_clean$allele_symbol) & n_closep > n_openp
 
 rid_extra_closep <- function(x) {
   if (is.na(x)) return(NA)
@@ -800,7 +792,6 @@ rid_extra_closep <- function(x) {
 }
 
 extra_p <- !is.na(files_clean$allele_symbol) & (n_closep - n_openp == 1)
-sum(extra_p)
 which(extra_p)
 
 # Clean allele symbol with extra unclose closing parentheses
@@ -808,14 +799,14 @@ files_clean$allele_symbol[extra_p] <- sapply(
   files_clean$allele_symbol[extra_p], rid_extra_closep)
 
 sum(!is.na(files_clean$allele_symbol) & (n_closep - n_openp == 1))
-extra_close <- !is.na(files_clean$allele_symbol) & n_closep > n_openp
 
-# Check how many allele symbol contains more than 1 closing parentheses
+# Check the allele symbol contains more than 1 closing parentheses
 more_than_one_close <- !is.na(files_clean$allele_symbol) & (n_close - n_open > 1)
-sum(more_than_one_close) #1
 which(more_than_one_close) #23965
+files_clean$source_file[23965]
 # Change it manually
-files_clean$allele_symbol[23965] <- "Ilrun<Gt(IST12471H5)Tigm>" #not assumption. checked on IMPC website
+#not assumption. checked on IMPC website
+files_clean$allele_symbol[files_clean$source_file == "an8688820284.csv"] <- "Ilrun<Gt(IST12471H5)Tigm>"
 
 # Recompute
 n_openp  <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
@@ -884,43 +875,44 @@ sum(
 
 # Fix manually (based on structural consistency, but double checked on MGI)
 files_clean[empty_open, c("allele_symbol", "source_file")]
-files_clean$allele_symbol[1666] <- "Dgkq<tm1b(KOMP)Wtsi>"
 
-files_clean$allele_symbol[1792] <- "Otp<tm1b(EUCOMM)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an1545519298.csv"] <- "Dgkq<tm1b(KOMP)Wtsi>"
 
-files_clean$allele_symbol[3952] <- "Mfsd2b<tm1a(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an1583612484.csv"] <- "Otp<tm1b(EUCOMM)Wtsi>"
 
-files_clean$allele_symbol[6285] <- "Apoo<tm1b(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an2259783465.csv"] <- "Mfsd2b<tm1a(KOMP)Wtsi>"
 
-files_clean$allele_symbol[7724] <- "Cyp2b13<tm1b(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an2998583236.csv"] <- "Apoo<tm1b(KOMP)Wtsi>"
 
-files_clean$allele_symbol[8051] <- "Armc2<tm1b(EUCOMM)Hmgu>"
+files_clean$allele_symbol[files_clean$source_file == "an3457457491.csv"] <- "Cyp2b13<tm1b(KOMP)Wtsi>"
 
-files_clean$allele_symbol[8537] <- "Prkcz<tm1a(EUCOMM)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an3557101403.csv"] <- "Armc2<tm1b(EUCOMM)Hmgu>"
 
-files_clean$allele_symbol[9098] <- "Rln1<tm1.1(KOMP)Vlcg>"
+files_clean$allele_symbol[files_clean$source_file == "an3712185657.csv"] <- "Prkcz<tm1a(EUCOMM)Wtsi>"
 
-files_clean$allele_symbol[9606] <- "4921509C19Rik<tm1.1(KOMP)Vlcg>"
+files_clean$allele_symbol[files_clean$source_file == "an3876489257.csv"] <- "Rln1<tm1.1(KOMP)Vlcg>"
 
-files_clean$allele_symbol[9990] <- "Dhodh<tm1b(EUCOMM)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an4032213073.csv"] <- "4921509C19Rik<tm1.1(KOMP)Vlcg>"
 
-files_clean$allele_symbol[12478] <- "Adig<tm1.1(KOMP)Vlcg>"
+files_clean$allele_symbol[files_clean$source_file == "an4147389031.csv"] <- "Dhodh<tm1b(EUCOMM)Wtsi>"
 
-files_clean$allele_symbol[13155] <- "Prkab1<tm1b(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an4960465112.csv"] <- "Adig<tm1.1(KOMP)Vlcg>"
 
-files_clean$allele_symbol[13528] <- "KLHL3<TM1B(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an5180948747.csv"] <- "Prkab1<tm1b(KOMP)Wtsi>"
 
-files_clean$allele_symbol[14383] <- "Cep97<tm1.1(KOMP)Vlcg>"
+files_clean$allele_symbol[files_clean$source_file == "an5296996415.csv"] <- "KLHL3<TM1B(KOMP)Wtsi>"
 
-files_clean$allele_symbol[15019] <- "Jag2<tm1b(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an5589161719.csv"] <- "Cep97<tm1.1(KOMP)Vlcg>"
 
-files_clean$allele_symbol[15357] <- "Nxn<tm1b(EUCOMM)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an5799959646.csv"] <- "Jag2<tm1b(KOMP)Wtsi>"
 
-files_clean$allele_symbol[22129] <- "Ift74<tm1b(EUCOMM)Hmgu>"
+files_clean$allele_symbol[files_clean$source_file == "an5911586075.csv"] <- "Nxn<tm1b(EUCOMM)Wtsi>"
 
-files_clean$allele_symbol[27107] <- "Ficd<tm1b(EUCOMM)Hmgu>"
+files_clean$allele_symbol[files_clean$source_file == "an8114939282.csv"] <- "Ift74<tm1b(EUCOMM)Hmgu>"
 
-files_clean$allele_symbol[27674] <- "Slc25a28<tm1b(EUCOMM)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an9695012536.csv"] <- "Ficd<tm1b(EUCOMM)Hmgu>"
+
+files_clean$allele_symbol[files_clean$source_file == "an9876539008.csv"] <- "Slc25a28<tm1b(EUCOMM)Wtsi>"
 
 # Find an open parenthesis bracket immediately after a paired closed parentheses bracket )
 paren_after_close <- grepl("\\)\\(", files_clean$allele_symbol) & !is.na(files_clean$allele_symbol)
@@ -993,7 +985,7 @@ files_clean[ending %in% c("Mfgc", "COMMfgc"),
             c("allele_symbol", "gene_symbol", "source_file")] #19189     Trpc6<tm1.1(N)Mfgc>       Trpc6 an7175371571.csv
 
 # Fix 19189     Trpc6<tm1.1(N)Mfgc>       Trpc6 an7175371571.csv manually (verified with MGI)
-files_clean$allele_symbol[19189] <- "Trpc6<tm1.1(NCOM)Mfgc>"
+files_clean$allele_symbol[files_clean$source_file == "an7175371571.csv"] <- "Trpc6<tm1.1(NCOM)Mfgc>"
 
 # Check allele_symbol
 n_openp  <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
@@ -1020,7 +1012,7 @@ inside_parens <- gsub("[()]", "", inside_parens)
 sort(table(inside_parens), decreasing = TRUE) #13 has (M) in brackets: 12 is EUCOMM, 1 is KOMP (find & fix manually)
 
 # Fix ONE (M) manually
-files_clean$allele_symbol[1942] <- "Coq9<tm1a(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an1639026828.csv"] <- "Coq9<tm1a(KOMP)Wtsi>"
 
 inside_parens <- gsub("[()]", "", regmatches(files_clean$allele_symbol,
                                              regexpr("\\([^()]*\\)", files_clean$allele_symbol)))
@@ -1282,7 +1274,6 @@ files_clean$allele_symbol[prefix_bad] <- paste0(
   files_clean$gene_symbol[prefix_bad],
   sub("^[^<]*", "", files_clean$allele_symbol[prefix_bad]))
 
-no_paren <- !grepl("\\(", files_clean$allele_symbol) & !is.na(files_clean$allele_symbol)
 files_clean$allele_symbol <- gsub("narl>", "Narl>", files_clean$allele_symbol)
 
 n_gt <- nchar(gsub("[^>]", "", files_clean$allele_symbol))
@@ -1330,7 +1321,7 @@ tm_part <- sub("\\(.*$", "", tm_part)
 table(tm_part, useNA = "ifany") #tm1e-.1 
 
 # Find & fix manually
-files_clean$allele_symbol[20214] <- "Stag3<tm1e.1(KOMP)Wtsi>"
+files_clean$allele_symbol[files_clean$source_file == "an7515700638.csv"] <- "Stag3<tm1e.1(KOMP)Wtsi>"
 
 # Find duplicated row with duplicated analysis id/ gene_accession id
 dups <- duplicated(files_clean$analysis_id) | 
@@ -1386,10 +1377,6 @@ sum(duplicated(files_clean$analysis_id))
 sum(files_clean$pvalue < 0 | files_clean$pvalue > 1,
     na.rm = TRUE)
 
-# Literal missing-value strings
-sum(files_clean$gene_symbol == "NANA", na.rm = TRUE)
-sum(files_clean$allele_symbol == "NANA", na.rm = TRUE)
-
 # Allele-symbol parenthesis balance
 n_open <- nchar(gsub("[^(]", "", files_clean$allele_symbol))
 n_close <- nchar(gsub("[^)]", "", files_clean$allele_symbol))
@@ -1404,4 +1391,5 @@ sum(duplicated(files_clean))
 sum(grepl("_1\\.csv$", files_clean$source_file))
 
 write.csv(files_clean, "files_clean_FINAL.csv", row.names = FALSE)
+
 
